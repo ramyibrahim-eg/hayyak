@@ -16,12 +16,27 @@ Hayyak is a robust, production-grade platform designed for organizations to mana
 
 - Multi-role authentication (admin, user, guest)
 - Event creation, invitation design, and guest management
+- **Arabic map place search (Saudi Arabia) on event creation** — search by location name, select to zoom the map, then click to set the exact pin
+- **Optional event PDF attachment** on create/edit — stored with the invitation and sent with every guest invitation email
 - Bulk guest upload with validation and error handling
+- **Extended guest profile fields (optional): position, organization name, and official letter PDF URL** — the official letter is attached to the invitation email when the PDF can be downloaded from the URL
 - Automated PDF invitation and QR code generation
 - Email delivery with status tracking and retry logic
+- **Follow-up emails after guest response** — thank-you on accept, polite acknowledgment on reject
+- **Apology email when a sent guest is deleted** — includes the required deletion reason
 - Real-time dashboard and statistics
 - Multi-language support (localization)
 - Admin panel for site settings, pages, and social icons
+
+---
+
+## Recent Additions
+
+1. **Guest fields (position, organization, official letter)** — Optional per guest. Paste a PDF link for the official letter; it is attached to the invitation email when downloadable. Shown in add/edit forms and report tables; included in bulk upload (`inviteds.xlsx`).
+2. **Guest deletion apology email** — When a guest whose invitation was already sent is removed, an apology email is queued with the deletion reason provided by the organizer.
+3. **Accept / reject follow-up emails** — After a guest accepts or rejects via the signed invitation link, a one-time follow-up email is sent automatically.
+4. **Event map search** — Nominatim-based Arabic search scoped to Saudi Arabia during event creation (step 1).
+5. **Event PDF attachment** — Optional PDF on event create/edit (step 3), sent as an additional attachment in guest invitation emails.
 
 ---
 
@@ -43,8 +58,8 @@ Hayyak is a robust, production-grade platform designed for organizations to mana
 ## Database Design (Summary)
 
 - **users**: Authentication, roles, and OTP verification
-- **invitations**: Event details, design, status, and logs
-- **guests**: Linked to invitations, tracks status, PDF, QR, and email delivery
+- **invitations**: Event details, design, status, logs, and optional `attachment_pdf_path` for a shared event PDF sent with invitation emails
+- **guests**: Linked to invitations; tracks status, PDF, QR, email delivery, and optional `position`, `organization_name`, `official_letter_url`
 - **pages, setting_sites, social_icons**: CMS and site configuration
 
 All relationships and constraints are enforced at the database and model level.
@@ -63,14 +78,18 @@ All relationships and constraints are enforced at the database and model level.
 
 - **EventDataService**: Aggregates event/guest stats for dashboards and notifications
 - **ExcelExportService**: Exports data to styled Excel files, with auto-cleanup
-- **Guests Services**: Handles PDF/QR generation, guest upload processing, and email dispatching
+- **Guests Services**: Handles PDF/QR generation, guest upload processing, email dispatching, official letter PDF fetch (`GuestOfficialLetterFetcher`), deletion apology payloads, and accept/reject follow-up payloads
 - **Unified Service Layer**: All business logic is encapsulated in service classes for maintainability and testability
 
 ---
 
 ## Background Jobs & Commands
 
-- **Jobs**: `SendGuestInvitationEmailJob` – Handles queued email delivery and status updates
+- **Jobs**:
+    - `SendGuestInvitationEmailJob` – Queued invitation email (guest PDF, optional event PDF, optional official letter PDF)
+    - `SendGuestDeletionApologyEmailJob` – Apology email after deleting a guest whose invitation was sent
+    - `SendGuestAcceptanceThankYouEmailJob` – Thank-you email after guest accepts
+    - `SendGuestRejectionAcknowledgmentEmailJob` – Acknowledgment email after guest rejects
 - **Commands**:
     - `guests:dispatch-pending-emails` – Queues pending guest emails
     - `invitations:mark-completed-statuses` – Syncs invitation statuses based on event date and guest responses
@@ -104,6 +123,9 @@ resources/views/
     │     └── icons/
     ├── emails/
     │     ├── guest-invitation.blade.php
+    │     ├── guest-deletion-apology.blade.php
+    │     ├── guest-acceptance-thank-you.blade.php
+    │     ├── guest-rejection-acknowledgment.blade.php
     │     ├── invitation-review.blade.php
     │     └── verify-email.blade.php
     ├── errors/
